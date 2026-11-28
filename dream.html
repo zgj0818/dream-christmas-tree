@@ -2883,7 +2883,7 @@ function tone(m,t,amp,d){const o=ac.createOscillator(),g=ac.createGain();o.type=
 function schedule(){if(!playing)return;while(next<ac.currentTime+.15){const [m,d]=notes[step%notes.length];tone(m,next,.23,Math.min(2.8,d*.62+.5));tone(m+12,next,.025,.7);step++;next+=d*.58;if(step%notes.length===0)next+=1.2;} }
 async function start(){if(playing)return;try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=0;master.connect(ac.destination);}await ac.resume();if(playing)return;playing=true;next=ac.currentTime+.06;master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(.12,ac.currentTime,.25);timer=setInterval(schedule,60);schedule();btn.textContent='♫ 音乐开启';}catch(e){btn.textContent='♫ 点击开启音乐';}}
 function stop(){playing=false;clearInterval(timer);if(ac){master.gain.cancelScheduledValues(ac.currentTime);master.gain.setTargetAtTime(0,ac.currentTime,.12);}btn.textContent='♫ 开启音乐';}
-let attempted=false;document.addEventListener('pointerdown',e=>{if(!attempted&&e.target!==btn){attempted=true;start();}},{passive:true});btn.onclick=()=>{attempted=true;playing?stop():start();};document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop();});
+start();let attempted=false;document.addEventListener('pointerdown',e=>{if(!playing&&!attempted&&e.target!==btn){attempted=true;start();}},{passive:true});btn.onclick=()=>{attempted=true;playing?stop():start();};document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing)stop();});
 })();
 </script>
 </body></html>

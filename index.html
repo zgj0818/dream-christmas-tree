@@ -2865,7 +2865,7 @@ gifts.forEach((g,i)=>{
 const y=.28+1.9*(i+.5)/gifts.length,r=1.29*Math.pow(1-y/2.54,.84)+.12,a=g.angle+t*SETTINGS.rotationSpeed,s=interaction.scatter;
 const p=projectScenePoint(camera,mix(Math.cos(a)*r,g.x,s),mix(y,g.y,s),mix(Math.sin(a)*r,g.z,s),w/h);
 const f=focused===g;g.open+=(Number(f)-g.open)*(1-Math.exp(-4.2*motionDt));const q=g.open*g.open*(3-2*g.open);
-const ball=Math.max(13,h*(.038+.028*s)*p.scale);const ratio=Math.max(.35,Math.min(3,g.img.naturalWidth/g.img.naturalHeight||1));const fw=Math.min(w*.72,h*.68*ratio),fh=fw/ratio;
+const ball=Math.max(5,h*(.014+.014*s)*p.scale);const ratio=Math.max(.35,Math.min(3,g.img.naturalWidth/g.img.naturalHeight||1));const fw=Math.min(w*.72,h*.68*ratio),fh=fw/ratio;
 const tx=mix((p.x+1)*w/2,w/2,q),ty=mix((1-p.y)*h/2,h/2,q);
 if(g.px===null){g.px=tx;g.py=ty;g.w=ball;g.h=ball}
 const k=1-Math.exp(-12*motionDt);g.px+=(tx-g.px)*k;g.py+=(ty-g.py)*k;g.w+=(mix(ball,fw,q)-g.w)*k;g.h+=(mix(ball,fh,q)-g.h)*k;

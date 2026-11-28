@@ -889,7 +889,7 @@ function createWebGLScene(canvas, particles, rings) {
     if (time < SETTINGS.phases.secondTouch + 2.1) drawGeometry(lake, lakeDust, gl.POINTS, time, camera, opening);
     if (time > SETTINGS.phases.ribbonStart + .9) drawGeometry(floor, ringPoints, gl.POINTS, time, camera, opening);
     if (opening.growth >= -.04) drawGeometry(tree, trees, gl.POINTS, time, camera, opening);
-    if (opening.draw > -.02 && interaction.scatter < .995) {
+    if (opening.draw > -.02) {
       drawGeometry(band, ribbon, gl.TRIANGLE_STRIP, time, camera, opening);
       drawGeometry(threads, ribbonDust, gl.POINTS, time, camera, opening);
     }
@@ -1457,7 +1457,7 @@ function createCanvasScene(canvas, particles, rings) {
     if (time < SETTINGS.phases.secondTouch + 2.1) paintLake(time, opening.star, pixelScale);
     if (time > SETTINGS.phases.ribbonStart + .9) paintRings(time, pixelScale);
     paintTree(time, pixelScale, rotation, opening.growth);
-    if(interaction.scatter<.995){context.save();context.globalAlpha=1-interaction.scatter;paintRibbon(time, pixelScale, rotation, opening.draw, opening.launchLift);context.restore();}
+    paintRibbon(time, pixelScale, rotation, opening.draw, opening.launchLift);
   }
   return { resize, draw };
 }
@@ -2705,9 +2705,9 @@ function createOverlay(canvas, options = {}) {
     const scaleY = canvas.height / height;
     context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
     context.clearRect(0, 0, width, height);
-    if(interaction.scatter<.995){context.save();context.globalAlpha=1-interaction.scatter;drawBaubles(context, time, camera);drawDecor(context, time, camera);context.restore();}
+    drawBaubles(context, time, camera);drawDecor(context, time, camera);
     drawSnow(time);
-    drawStar(context, time, {...opening.star,light:opening.star.light*(1-interaction.scatter)}, camera);
+    drawStar(context, time, opening.star, camera);
     drawGreeting(context, time, scaleY, { start: titleAt, duration: 1.50, baseline: titleY, width: 550 });
   };
 }

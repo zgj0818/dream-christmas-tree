@@ -2793,7 +2793,7 @@ function frame(stamp) {
   pending = 0;
   if (frozen || reducedMotion.matches) return;
   if(lastStamp!==undefined&&stamp-lastStamp<frameInterval-2){pending=requestAnimationFrame(frame);return;}
-  if (lastStamp !== undefined) { const delta=stamp-lastStamp;motionDt=Math.min(.10,Math.max(.001,delta/1000));elapsed+=motionDt;if(otherMobile){slowFrames=delta>48?slowFrames+1:Math.max(0,slowFrames-1);if(slowFrames>20)frameInterval=1000/24;} }
+  if (lastStamp !== undefined) { const delta=stamp-lastStamp;motionDt=Math.min(.10,Math.max(.001,delta/1000));elapsed+=Math.min(.25,delta/1000);if(otherMobile){slowFrames=delta>48?slowFrames+1:Math.max(0,slowFrames-1);if(slowFrames>20)frameInterval=1000/24;} }
   lastStamp = stamp;
   paint(elapsed);
   pending = requestAnimationFrame(frame);
@@ -2859,11 +2859,11 @@ button('聚合',()=>mode(0));button('散开',()=>mode(1));
 const upload=document.createElement('input');upload.type='file';upload.accept='image/*';upload.multiple=true;
 button('上传照片',()=>upload.click());
 function addGift(url){
-const e=document.createElement('div');e.style.cssText='position:absolute;left:0;top:0;width:128px;height:128px;pointer-events:auto;transform-origin:64px 64px;cursor:pointer;will-change:transform';
+const e=document.createElement('div');e.style.cssText='position:absolute;left:0;top:0;width:128px;height:128px;pointer-events:auto;transform-origin:64px 64px;cursor:pointer';
 const shell=document.createElement('div');shell.style.cssText='position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 29% 22%,#ffffffd9,#b8e9ff55 12%,#4b9bc533 38%,#16395577 68%,#c3edff99 94%);border:1px solid #c7efffbb;pointer-events:none';
 const cap=document.createElement('div');cap.style.cssText='position:absolute;width:26%;height:15%;left:37%;top:-9%;border-radius:3px;background:linear-gradient(90deg,#9f793d,#fff0b5,#b58c48);pointer-events:none';
-const img=document.createElement('img');img.src=url;img.style.cssText='position:absolute;inset:0;width:128px;height:128px;object-fit:contain;display:block;pointer-events:none;transform-origin:center';
-e.append(img,shell,cap);layer.append(e);const g={e,img,shell,cap,angle:gifts.length*2.39996,x:(Math.random()-.5)*5,y:Math.random()*3,z:(Math.random()-.5)*4,open:0,px:null,py:null,size:0,ratio:1};img.addEventListener('load',()=>{g.ratio=img.naturalWidth/img.naturalHeight||1;img.style.width=(128*Math.min(1,g.ratio))+'px';img.style.height=(128*Math.min(1,1/g.ratio))+'px';img.style.left=(64-64*Math.min(1,g.ratio))+'px';img.style.top=(64-64*Math.min(1,1/g.ratio))+'px';});gifts.push(g);e.dataset.gift='1';let down=null;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();down={x:ev.clientX,y:ev.clientY,id:ev.pointerId};});e.addEventListener('pointercancel',()=>down=null);e.addEventListener('pointerup',ev=>{ev.stopPropagation();if(down&&down.id===ev.pointerId&&Math.hypot(ev.clientX-down.x,ev.clientY-down.y)<8){focused=focused===g?null:g;}down=null;});
+const img=document.createElement('img');img.decoding='async';img.style.cssText='position:absolute;inset:0;width:128px;height:128px;object-fit:contain;display:block;pointer-events:none;transform-origin:center';
+e.append(img,shell,cap);layer.append(e);const g={e,img,shell,cap,angle:gifts.length*2.39996,x:(Math.random()-.5)*5,y:Math.random()*3,z:(Math.random()-.5)*4,open:0,px:null,py:null,size:0,ratio:1};img.addEventListener('load',()=>{g.ratio=img.naturalWidth/img.naturalHeight||1;img.style.width=(128*Math.min(1,g.ratio))+'px';img.style.height=(128*Math.min(1,1/g.ratio))+'px';img.style.left=(64-64*Math.min(1,g.ratio))+'px';img.style.top=(64-64*Math.min(1,1/g.ratio))+'px';});img.src=url;gifts.push(g);e.dataset.gift='1';let down=null;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();down={x:ev.clientX,y:ev.clientY,id:ev.pointerId};});e.addEventListener('pointercancel',()=>down=null);e.addEventListener('pointerup',ev=>{ev.stopPropagation();if(down&&down.id===ev.pointerId&&Math.hypot(ev.clientX-down.x,ev.clientY-down.y)<8){focused=focused===g?null:g;}down=null;});
 }
 const replaceUpload=document.createElement('input');replaceUpload.type='file';replaceUpload.accept='image/*';replaceUpload.multiple=true;
 button('替换照片',()=>replaceUpload.click());
@@ -2875,13 +2875,14 @@ function renderGifts(t,camera,ready){
 const w=stage.clientWidth,h=stage.clientHeight;
 gifts.forEach((g,i)=>{
 const y=.28+1.9*(i+.5)/gifts.length,r=1.29*Math.pow(1-y/2.54,.84)+.12,a=g.angle+t*SETTINGS.rotationSpeed,s=interaction.scatter;
-const p=projectScenePoint(camera,mix(Math.cos(a)*r,g.x,s),mix(y,g.y,s),mix(Math.sin(a)*r,g.z,s),w/h);
+const p=projectScenePoint(camera,mix(Math.cos(a)*r,g.x,s),mix(y,g.y,s),mix(Math.sin(a)*r,g.z,s),w/h,g.projected||(g.projected={}));
 const f=focused===g;g.open+=(Number(f)-g.open)*(1-Math.exp(-5*motionDt));if(Math.abs(Number(f)-g.open)<.002)g.open=Number(f);const q=g.open*g.open*(3-2*g.open);
 const ball=Math.max(3,h*(.007+.009*s)*p.scale),fw=Math.min(w*.72,h*.68*g.ratio),size=Math.max(fw,fw/g.ratio);
 const tx=mix((p.x+1)*w/2,w/2,q),ty=mix((1-p.y)*h/2,h/2,q);
 if(g.px===null){g.px=tx;g.py=ty;g.size=ball}
 const k=1-Math.exp(-12*motionDt);g.px+=(tx-g.px)*k;g.py+=(ty-g.py)*k;g.size+=(mix(ball,size,q)-g.size)*k;
-g.e.style.opacity=ready?'1':'0';g.e.style.transform='translate3d('+(g.px-64)+'px,'+(g.py-64)+'px,0) scale('+g.size/128+')';g.e.style.zIndex=f||q>.05?'999':String(Math.round(p.scale*100));g.img.style.opacity=String(mix(.20,1,q));g.shell.style.opacity=String(1-q);g.cap.style.opacity=String(1-q);
+const cache=g.styles||(g.styles={});function set(el,key,value,id){if(cache[id]!==value){cache[id]=value;el.style[key]=value;}}
+set(g.e,'opacity',ready?'1':'0','visible');set(g.e,'transform','translate3d('+(g.px-64).toFixed(2)+'px,'+(g.py-64).toFixed(2)+'px,0) scale('+(g.size/128).toFixed(5)+')','transform');set(g.e,'zIndex',f||q>.05?'999':String(Math.round(p.scale*100)),'z');set(g.img,'opacity',mix(.20,1,q).toFixed(3),'image');set(g.shell,'opacity',(1-q).toFixed(3),'shell');set(g.cap,'opacity',(1-q).toFixed(3),'cap');
 });}
 let lastX=null;stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,[data-gift]'))return;lastX=e.clientX;stage.setPointerCapture(e.pointerId)});stage.addEventListener('pointermove',e=>{if(lastX!==null){interaction.yaw+=(e.clientX-lastX)*.009;lastX=e.clientX}});stage.addEventListener('pointerup',()=>lastX=null);stage.addEventListener('pointercancel',()=>lastX=null);stage.addEventListener('lostpointercapture',()=>lastX=null);stage.style.touchAction='none';
 button('开启手势',async()=>{const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>松开手指后再次捏合，即可切换下一张照片。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';await new Promise((ok,no)=>{script.onload=ok;script.onerror=no;document.head.append(script)});const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});let prev=null,pinched=false;hands.onResults(r=>{const l=r.multiHandLandmarks?.[0];if(!l){prev=null;return}const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y);const palm=d(0,9);const n=[8,12,16,20].filter(i=>d(i,0)>d(i-2,0)*1.25).length;const pinch=d(4,8)<palm*.32;if(pinch&&!pinched&&gifts.length){interaction.target=1;focused=gifts[(gifts.indexOf(focused)+1)%gifts.length]}else if(!pinch){if(n>=3){if(interaction.target!==1)mode(1);if(prev!==null)interaction.yaw+=(l[9].x-prev)*3}else if(n<=1)mode(0)}pinched=pinch;prev=l[9].x});const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});await v.play();async function tick(){if(document.hidden){setTimeout(tick,250);return}try{await hands.send({image:v})}catch(e){}setTimeout(tick,otherMobile?120:65)}tick()}catch(e){alert('无法开启手势，请检查摄像头权限')}});button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
@@ -2894,20 +2895,20 @@ if(!gifts.length){alert('请先上传照片，再导出专属网页。');return}
 if(!confirm('导出的网页包含你的照片，收到文件的人可以查看及保存照片。确定导出？'))return;
 exportButton.disabled=true;exportButton.textContent='正在打包…';
 try{
-const photos=await Promise.all(gifts.map(async g=>{
+const photos=[];for(const g of gifts){photos.push(await (async()=>{
 const response=await fetch(g.img.src);const blob=await response.blob();
 if(!response.ok&&response.status!==0)throw Error('photo read failed');
 const image=new Image();const local=URL.createObjectURL(blob);try{image.src=local;await image.decode();const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}finally{URL.revokeObjectURL(local)}
-}));
+})());await new Promise(resolve=>setTimeout(resolve,0));}
 if(photos.some(url=>!/^data:image\/(jpeg|png|webp|gif);base64,/.test(url)))throw Error('请使用 JPG、PNG、WebP 或 GIF 照片');
 const template=await fetch('https://zgj0818.github.io/dream-christmas-tree/dream.html',{cache:'no-store'});
 if(!template.ok)throw Error('网页模板暂时无法读取，请稍后重试');
 const html=await template.text();
 const doc=new DOMParser().parseFromString(html,'text/html');
 doc.getElementById('embedded-tree-photos')?.remove();
-const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.prepend(data);
+const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.append(data);
 // Export retains platform-specific settings and the embedded audio engine.
-const file=new File(['<!doctype html>\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html'});
+const file=new File(['<!doctype html>\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html;charset=utf-8'});
 if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'我的梦幻圣诞树'});return}catch(e){if(e.name==='AbortError')return}}
 const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }catch(e){alert('导出失败：'+(e.message||'请重试'))}finally{exportButton.disabled=false;exportButton.textContent='导出专属网页'}

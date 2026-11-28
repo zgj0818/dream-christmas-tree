@@ -2887,7 +2887,7 @@ try{
 const photos=await Promise.all(gifts.map(async g=>{
 const response=await fetch(g.img.src);const blob=await response.blob();
 if(!response.ok&&response.status!==0)throw Error('photo read failed');
-return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(reader.result);reader.readAsDataURL(blob)});
+const image=new Image();const local=URL.createObjectURL(blob);try{image.src=local;await image.decode();const scale=Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}finally{URL.revokeObjectURL(local)}
 }));
 if(photos.some(url=>!/^data:image\/(jpeg|png|webp|gif);base64,/.test(url)))throw Error('请使用 JPG、PNG、WebP 或 GIF 照片');
 const template=await fetch('https://zgj0818.github.io/dream-christmas-tree/dream.html',{cache:'no-store'});
@@ -2896,6 +2896,11 @@ const html=await template.text();
 const doc=new DOMParser().parseFromString(html,'text/html');
 doc.getElementById('embedded-tree-photos')?.remove();
 const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.prepend(data);
+const settings=Array.from(doc.scripts).find(s=>s.textContent.includes('const SETTINGS = Object.freeze'));
+if(!settings)throw Error('无法读取渲染配置');
+settings.textContent=settings.textContent.replace('treeParticles: 76500','treeParticles: 42000').replace('lowerCanopyParticles: 29800','lowerCanopyParticles: 16000').replace('upperCanopyParticles: 17800','upperCanopyParticles: 10000').replace('groundParticles: 14600','groundParticles: 8500').replace('maxRenderHeight: 1080','maxRenderHeight: 720');
+for(const script of doc.scripts){if(script.type==='application/json')continue;script.textContent=script.textContent.replace('Math.min(devicePixelRatio || 1, 2,','Math.min(devicePixelRatio || 1, 1.35,').replace('setTimeout(tick,45)','setTimeout(tick,85)');}
+
 const file=new File(['<!doctype html>\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html'});
 if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'我的梦幻圣诞树'});return}catch(e){if(e.name==='AbortError')return}}
 const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);

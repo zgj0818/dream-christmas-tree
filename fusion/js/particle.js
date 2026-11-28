@@ -56,6 +56,8 @@ export class Particle {
         );
 
         this.phase = Math.random() * Math.PI * 2;
+        this.response = .65 + Math.random()*1.55;
+        this.velocity = new THREE.Vector3();
         this.drift = new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5);
         this.calculatePositions();
     }
@@ -83,10 +85,11 @@ export class Particle {
     /** 在一个球壳里均匀取点，作为散开时的位置。 */
     randomizeScatterPosition(minR, spread) {
         // Independent positions throughout a volume, not concentric shells.
-        const extent = this.type === 'PHOTO' ? 19 : 43;
-        this.posScatter.set((Math.random()*2-1)*extent,
-            (Math.random()*2-1)*extent*.78,
-            (Math.random()*2-1)*extent);
+        const theta = Math.random()*Math.PI*2;
+        const z = Math.random()*2-1;
+        const radial = Math.sqrt(1-z*z);
+        const r = (this.type === 'PHOTO' ? 23 : 52)*Math.cbrt(Math.random());
+        this.posScatter.set(r*radial*Math.cos(theta),r*z,r*radial*Math.sin(theta));
     }
 
     update(dt, mode, focusTargetMesh) {
@@ -103,7 +106,18 @@ export class Particle {
             target = this.posTree;
         }
 
-        this.mesh.position.lerp(target, damp(isFocused ? 5.0 : 2.0, dt));
+        if (isFocused) {
+            this.mesh.position.lerp(target, damp(5, dt));
+            this.velocity.set(0,0,0);
+        } else {
+            const rate = mode === 'TREE' ? 3.4 : this.response;
+            const step = Math.min(dt,.05);
+            this.velocity.x += (target.x-this.mesh.position.x)*rate*rate*step;
+            this.velocity.y += (target.y-this.mesh.position.y)*rate*rate*step;
+            this.velocity.z += (target.z-this.mesh.position.z)*rate*rate*step;
+            this.velocity.multiplyScalar(Math.exp(-2*rate*step));
+            this.mesh.position.addScaledVector(this.velocity,step);
+        }
 
         if (mode === 'SCATTER') {
             this.mesh.rotation.x += this.spinSpeed.x * dt;
@@ -139,7 +153,7 @@ export class Particle {
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
         if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * (this.type === 'PHOTO' ? .8 : .20);
-        if (mode === 'SCATTER' && this.type !== 'PHOTO') return this.baseScale * .20;
+        if (mode === 'SCATTER' && this.type !== 'PHOTO') return this.baseScale * (.12 + .24*(.5+.5*Math.sin(this.phase)));
         return this.baseScale;
     }
 }

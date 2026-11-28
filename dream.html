@@ -8,12 +8,16 @@
   <title>Merry Christmas</title>
   <script>
 // Main controls. Color channels run from 0 to 1; animation cues are in seconds.
+const platformUA=navigator.userAgent||'';
+const appleMobile=/iPhone|iPad|iPod/i.test(platformUA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const otherMobile=!appleMobile&&(/Android|HarmonyOS|OpenHarmony|HUAWEI|Mobile/i.test(platformUA)||navigator.maxTouchPoints>0&&innerWidth<900);
+const lowMobile=otherMobile&&((navigator.deviceMemory||4)<=4||(navigator.hardwareConcurrency||4)<=4);
 const SETTINGS = Object.freeze({
-  treeParticles: 76500,
-  lowerCanopyParticles: 29800,
-  upperCanopyParticles: 17800,
-  groundParticles: 14600,
-  garlandParticles: 2480,
+  treeParticles: otherMobile ? (lowMobile ? 19000 : 32000) : 76500,
+  lowerCanopyParticles: otherMobile ? (lowMobile ? 7000 : 12000) : 29800,
+  upperCanopyParticles: otherMobile ? (lowMobile ? 4500 : 7500) : 17800,
+  groundParticles: otherMobile ? (lowMobile ? 3500 : 6500) : 14600,
+  garlandParticles: otherMobile ? (lowMobile ? 1300 : 1900) : 2480,
   garlandTurns: 5.85,
   garlandStreams: 7,
   garlandFlowSpeed: 0.052, // Fraction of the spiral traversed per second.
@@ -26,7 +30,7 @@ const SETTINGS = Object.freeze({
   festiveGold: [1.00, 0.75, 0.31],
   bloomThreshold: 0.20,
   bloomStrength: 1.68,
-  maxRenderHeight: 1080,
+  maxRenderHeight: otherMobile ? (lowMobile ? 420 : 600) : 1080,
   phases: { firstTouch: .78, secondTouch: 1.62, ribbonStart: 1.62, ribbonEnd: 6.80, crown: 7.25, decor: 7.38, title: 8.05 },
 });
   </script>
@@ -1270,7 +1274,7 @@ function createCanvasScene(canvas, particles, rings) {
   const white = rgb(SETTINGS.whiteColor);
   const red = rgb(SETTINGS.festiveRed);
   const gold = rgb(SETTINGS.festiveGold);
-  const step = Math.max(1, Math.ceil(particles.length / 10 / 11600));
+  const step = Math.max(1, Math.ceil(particles.length / 10 / (otherMobile? (lowMobile?1800:3200):11600)));
   const projected = {};
   let view;
   let width, height, halo, screenX, screenY, perspective;
@@ -2739,7 +2743,7 @@ function useCanvas() {
 
 function fit() {
   const box = stage.getBoundingClientRect();
-  const ratio = Math.min(devicePixelRatio || 1, 2, SETTINGS.maxRenderHeight / Math.max(1, box.height));
+  const ratio = Math.min(devicePixelRatio || 1, otherMobile ? (lowMobile ? 1 : 1.25) : 2, SETTINGS.maxRenderHeight / Math.max(1, box.height));
   const height = Math.max(2, Math.round(box.height * ratio));
   const width = Math.max(2, Math.round(box.width * ratio));
   if (canvas.width === width && canvas.height === height && accents.width === width && accents.height === height) return;
@@ -2767,14 +2771,14 @@ try {
   fit();
 }
 
-let motionDt=1/60;
+let motionDt=1/60;let backdropTime=-Infinity;let slowFrames=0;let frameInterval=otherMobile? 1000/30:0;
 function paint(time) {
   const opening = sampleOpening(time);
   const original = cameraAt(time, reducedMotion.matches);
   const ready = time >= SETTINGS.phases.title + 1.5;
   interaction.scatter += (interaction.target-interaction.scatter)*(1-Math.exp(-3.2*motionDt));
   const camera = ready ? cameraView(original.yaw+interaction.yaw,original.pitch,original.zoom*interaction.zoom,original.shiftX,original.shiftY) : original;
-  backdrop.draw(time);
+  if(!otherMobile||time-backdropTime>=.095||time<backdropTime){backdrop.draw(time);backdropTime=time;}
   // A smaller shift of the distant shore gives the low shot depth.
   const parallax = 1 - smooth(SETTINGS.phases.ribbonStart, SETTINGS.phases.crown, time);
   arctic.style.transform = parallax && !reducedMotion.matches
@@ -2788,7 +2792,8 @@ function paint(time) {
 function frame(stamp) {
   pending = 0;
   if (frozen || reducedMotion.matches) return;
-  if (lastStamp !== undefined) { motionDt=Math.min(.05,Math.max(.001,(stamp-lastStamp)/1000)); elapsed += motionDt; }
+  if(lastStamp!==undefined&&stamp-lastStamp<frameInterval-2){pending=requestAnimationFrame(frame);return;}
+  if (lastStamp !== undefined) { const delta=stamp-lastStamp;motionDt=Math.min(.10,Math.max(.001,delta/1000));elapsed+=motionDt;if(otherMobile){slowFrames=delta>48?slowFrames+1:Math.max(0,slowFrames-1);if(slowFrames>20)frameInterval=1000/24;} }
   lastStamp = stamp;
   paint(elapsed);
   pending = requestAnimationFrame(frame);
@@ -2874,7 +2879,7 @@ const k=1-Math.exp(-12*motionDt);g.px+=(tx-g.px)*k;g.py+=(ty-g.py)*k;g.size+=(mi
 g.e.style.opacity=ready?'1':'0';g.e.style.transform='translate3d('+(g.px-64)+'px,'+(g.py-64)+'px,0) scale('+g.size/128+')';g.e.style.zIndex=f||q>.05?'999':String(Math.round(p.scale*100));g.img.style.opacity=String(mix(.20,1,q));g.shell.style.opacity=String(1-q);g.cap.style.opacity=String(1-q);
 });}
 let lastX=null;stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,[data-gift]'))return;lastX=e.clientX;stage.setPointerCapture(e.pointerId)});stage.addEventListener('pointermove',e=>{if(lastX!==null){interaction.yaw+=(e.clientX-lastX)*.009;lastX=e.clientX}});stage.addEventListener('pointerup',()=>lastX=null);stage.addEventListener('pointercancel',()=>lastX=null);stage.addEventListener('lostpointercapture',()=>lastX=null);stage.style.touchAction='none';
-button('开启手势',async()=>{const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>松开手指后再次捏合，即可切换下一张照片。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';await new Promise((ok,no)=>{script.onload=ok;script.onerror=no;document.head.append(script)});const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});let prev=null,pinched=false;hands.onResults(r=>{const l=r.multiHandLandmarks?.[0];if(!l){prev=null;return}const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y);const palm=d(0,9);const n=[8,12,16,20].filter(i=>d(i,0)>d(i-2,0)*1.25).length;const pinch=d(4,8)<palm*.32;if(pinch&&!pinched&&gifts.length){interaction.target=1;focused=gifts[(gifts.indexOf(focused)+1)%gifts.length]}else if(!pinch){if(n>=3){if(interaction.target!==1)mode(1);if(prev!==null)interaction.yaw+=(l[9].x-prev)*3}else if(n<=1)mode(0)}pinched=pinch;prev=l[9].x});const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});await v.play();async function tick(){if(document.hidden){setTimeout(tick,250);return}try{await hands.send({image:v})}catch(e){}setTimeout(tick,45)}tick()}catch(e){alert('无法开启手势，请检查摄像头权限')}});button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
+button('开启手势',async()=>{const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>松开手指后再次捏合，即可切换下一张照片。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';await new Promise((ok,no)=>{script.onload=ok;script.onerror=no;document.head.append(script)});const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});let prev=null,pinched=false;hands.onResults(r=>{const l=r.multiHandLandmarks?.[0];if(!l){prev=null;return}const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y);const palm=d(0,9);const n=[8,12,16,20].filter(i=>d(i,0)>d(i-2,0)*1.25).length;const pinch=d(4,8)<palm*.32;if(pinch&&!pinched&&gifts.length){interaction.target=1;focused=gifts[(gifts.indexOf(focused)+1)%gifts.length]}else if(!pinch){if(n>=3){if(interaction.target!==1)mode(1);if(prev!==null)interaction.yaw+=(l[9].x-prev)*3}else if(n<=1)mode(0)}pinched=pinch;prev=l[9].x});const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});await v.play();async function tick(){if(document.hidden){setTimeout(tick,250);return}try{await hands.send({image:v})}catch(e){}setTimeout(tick,otherMobile?120:65)}tick()}catch(e){alert('无法开启手势，请检查摄像头权限')}});button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
 
 
 const embedded=document.getElementById('embedded-tree-photos');
@@ -2887,7 +2892,7 @@ try{
 const photos=await Promise.all(gifts.map(async g=>{
 const response=await fetch(g.img.src);const blob=await response.blob();
 if(!response.ok&&response.status!==0)throw Error('photo read failed');
-const image=new Image();const local=URL.createObjectURL(blob);try{image.src=local;await image.decode();const scale=Math.min(1,1280/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}finally{URL.revokeObjectURL(local)}
+const image=new Image();const local=URL.createObjectURL(blob);try{image.src=local;await image.decode();const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}finally{URL.revokeObjectURL(local)}
 }));
 if(photos.some(url=>!/^data:image\/(jpeg|png|webp|gif);base64,/.test(url)))throw Error('请使用 JPG、PNG、WebP 或 GIF 照片');
 const template=await fetch('https://zgj0818.github.io/dream-christmas-tree/dream.html',{cache:'no-store'});
@@ -2896,11 +2901,7 @@ const html=await template.text();
 const doc=new DOMParser().parseFromString(html,'text/html');
 doc.getElementById('embedded-tree-photos')?.remove();
 const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.prepend(data);
-const settings=Array.from(doc.scripts).find(s=>s.textContent.includes('const SETTINGS = Object.freeze'));
-if(!settings)throw Error('无法读取渲染配置');
-settings.textContent=settings.textContent.replace('treeParticles: 76500','treeParticles: 42000').replace('lowerCanopyParticles: 29800','lowerCanopyParticles: 16000').replace('upperCanopyParticles: 17800','upperCanopyParticles: 10000').replace('groundParticles: 14600','groundParticles: 8500').replace('maxRenderHeight: 1080','maxRenderHeight: 720');
-for(const script of doc.scripts){if(script.type==='application/json')continue;script.textContent=script.textContent.replace('Math.min(devicePixelRatio || 1, 2,','Math.min(devicePixelRatio || 1, 1.35,').replace('setTimeout(tick,45)','setTimeout(tick,85)');}
-
+// Export retains platform-specific settings and the embedded audio engine.
 const file=new File(['<!doctype html>\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html'});
 if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'我的梦幻圣诞树'});return}catch(e){if(e.name==='AbortError')return}}
 const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);

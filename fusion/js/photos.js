@@ -117,7 +117,11 @@ export function addPhotoToScene(texture) {
 
     const group = new THREE.Group();
     group.add(frame, photo);
-    group.scale.setScalar(0.8);
+    const ribbonMat = new THREE.MeshStandardMaterial({color:0xffd78a,metalness:.75,roughness:.28});
+    const loop = new THREE.Mesh(new THREE.TorusGeometry(.11,.025,8,20),ribbonMat);
+    loop.position.y=height*1.4/2.4+.10;
+    group.add(loop);
+    group.scale.setScalar(0.65);
 
     photoMeshGroup.add(group);
     particleSystem.push(new Particle(group, 'PHOTO'));
@@ -152,7 +156,7 @@ export function updatePhotoLayout() {
         const normalizedH = (y + fullH / 2) / fullH;
 
         // 比树身半径再外扩 3，让照片浮在装饰物外面
-        const r = Math.max(CONFIG.particles.treeRadius * (1.0 - normalizedH), 1.0) + 3.0;
+        const r = Math.max(CONFIG.particles.treeRadius * (1.0 - normalizedH), 1.0) + 1.15;
         const angle = normalizedH * Math.PI * 2 * CONFIG.photos.loops + i * GOLDEN_ANGLE;
 
         p.posTree.set(Math.cos(angle) * r, y, Math.sin(angle) * r);

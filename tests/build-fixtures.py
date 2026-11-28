@@ -23,7 +23,7 @@ button('运行回归',()=>{
  focusGift(gifts[0],'invalid');check('reject unauthorized focus',focused===null);
  focusGift(gifts[0],'pinch');check('reject camera-off pinch',focused===null);
  const hand=(kind)=>{const l=Array.from({length:21},()=>({x:.5,y:.7}));l[0]={x:.5,y:.9};l[9]={x:.5,y:.7};for(const [j,i] of [8,12,16,20].entries()){l[i-2]={x:.42+j*.05,y:.7};l[i]={x:.42+j*.05,y:kind==='fist'?.8:.4};}l[4]={x:.2,y:.6};if(kind==='pinch'){l[8]={x:.42,y:.65};l[4]={x:.43,y:.65};}return l;};
- diagnostics.gesture=true;pinchLatched=true;resetHand();let now=1000;
+ diagnostics.gesture=true;pinchLatched=true;lastPinchAt=-Infinity;resetHand();let now=1000;
  const feed=(kind,count=8)=>{for(let i=0;i<count;i++){processHand(hand(kind),now);now+=65;}};
  feed('open');check('open scatters',interaction.target===1);
  feed('pinch');check('first deliberate pinch selects first',focused===gifts[0]);const count=diagnostics.focusChanges;
@@ -31,6 +31,22 @@ button('运行回归',()=>{
  processHand(null,now);now+=200;feed('pinch');check('lost hand does not rearm held pinch',diagnostics.focusChanges===count);
  feed('open');feed('pinch');check('release then pinch advances once',focused===gifts[1]&&diagnostics.focusChanges===count+1);
  feed('fist');check('fist gathers without photo advance',interaction.target===0&&focused===null&&diagnostics.focusChanges===count+1);
+ // Compact pinch: outer fingers can be naturally curled; 2 frames at 80ms should work.
+ feed('open');const beforeCompact=diagnostics.focusChanges;
+ const compact=hand('pinch');for(const i of [12,16,20])compact[i]={x:compact[i].x,y:.8};
+ processHand(compact,now);now+=80;processHand(compact,now);now+=80;
+ check('compact pinch without straight outer fingers',diagnostics.focusChanges===beforeCompact+1);
+ // A partial 0.50-palm release should rearm without fully opening the hand.
+ const partial=hand('pinch');partial[4]={x:partial[8].x+.10,y:partial[8].y};
+ processHand(partial,now);now+=80;processHand(partial,now);now+=80;
+ const softer=hand('pinch');softer[4]={x:softer[8].x+.074,y:softer[8].y};
+ processHand(softer,now);now+=80;processHand(softer,now);now+=80;
+ check('partial release and softer pinch advance',diagnostics.focusChanges===beforeCompact+2);
+ const afterSoft=diagnostics.focusChanges;
+ const jitter=hand('pinch');jitter[4]={x:jitter[8].x+.086,y:jitter[8].y};
+ for(let i=0;i<12;i++){processHand(i%2?jitter:softer,now);now+=80;}
+ check('threshold jitter cannot repeat held pinch',diagnostics.focusChanges===afterSoft);
+ feed('fist');check('compact fist still gathers',interaction.target===0&&focused===null);
  diagnostics.gesture=false;feed('pinch');check('disabled recognizer inert',focused===null);
  focusGift(gifts[2],'tap');for(let i=0;i<100;i++)renderGifts(15+i/60,cameraAt(15,false),true);check('photo unfolds fully',gifts[2].open===1&&gifts[2].img.style.visibility==='visible'&&gifts[2].shell.style.opacity==='0');
  mode(0);for(let i=0;i<100;i++)renderGifts(17+i/60,cameraAt(17,false),true);check('gather closes photo back to sphere',gifts.every(g=>g.open===0&&g.img.style.visibility==='hidden'));

@@ -7,7 +7,7 @@ python3 tests/build-fixtures.py
 node tests/serve.cjs
 ```
 
-Open http://127.0.0.1:4173/regression.html?qa=canvas and click `运行回归` once after images load. The 15 checks exercise actual rendering and deterministic synthetic landmark sequences; they do not substitute for camera or device testing.
+Open http://127.0.0.1:4173/regression.html?qa=canvas and click `运行回归` once after images load. The 19 checks exercise actual rendering and deterministic synthetic landmark sequences; they do not substitute for camera or device testing.
 
 For native pointer input, run regression, click an ice sphere, then `QA 点击结果`. The selected index should be 0 and open should be [1,0,0] for the first sphere. Click 聚合 and QA 点击结果 to close it.
 

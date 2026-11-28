@@ -1601,8 +1601,8 @@ function createArcticBackdrop(canvas) {
 
   const terrain = layer(height, (surface) => {
     const sky = surface.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#08051e');
-    sky.addColorStop(0.33, '#100e32');
+    sky.addColorStop(0, '#060b24');
+    sky.addColorStop(0.33, '#19173d');
     sky.addColorStop(0.56, '#0b1528');
     sky.addColorStop(0.67, '#14273a');
     sky.addColorStop(1, '#070d1c');
@@ -1615,7 +1615,11 @@ function createArcticBackdrop(canvas) {
     for(let i=0;i<24;i++){const x=80+i*65,y=120+95*Math.sin(i*.21);haze(surface,x,y,160+random()*100,55+random()*85,i%2?'100, 66, 170':'46, 100, 168',.045+random()*.045);}
     for(let i=0;i<1000;i++){const x=random()*width,y=random()*horizon,r=.25+random()**5*1.6;surface.fillStyle='rgba(210,225,255,'+(.12+random()*.48)+')';surface.beginPath();surface.arc(x,y,r,0,Math.PI*2);surface.fill();}
 
-    // Low ice shelves retain the wide horizon of a treeless polar plain.
+    // Distant alpine peaks and snowy evergreen silhouettes.
+    ridge(surface,[[0,510],[140,350],[230,420],[365,255],[480,410],[620,325],[780,490],[930,380],[1080,245],[1220,400],[1370,300],[1600,490]],'#222745',596);
+    ridge(surface,[[0,510],[140,350],[190,416],[140,392],[105,430],[230,420],[365,255],[432,350],[365,306],[310,365],[480,410],[620,325],[680,400],[620,365],[780,490],[930,380],[1080,245],[1150,340],[1080,292],[1020,365],[1220,400],[1370,300],[1450,400],[1370,346],[1600,490]],'#434c70',596);
+    for(let i=0;i<95;i++){const x=random()*width;const h=25+random()*95;const y=570+random()*22;const w=h*.28;surface.fillStyle=i%2?'#101b32':'#15223b';surface.fillRect(x-1,y-h*.12,3,h*.15);for(let j=0;j<4;j++){const top=y-h+j*h*.19,half=w*(.45+j*.23);polygon(surface,[[x,top],[x-half,top+h*.45],[x+half,top+h*.45]]);surface.fill();}}
+        // Low ice shelves retain the wide horizon of a treeless polar plain.
     ridge(surface, [[0, 553], [88, 550], [144, 540], [218, 542], [292, 561], [368, 569],
       [456, 575], [553, 580], [689, 579], [767, 588], [903, 579], [997, 574], [1074, 563],
       [1132, 545], [1182, 554], [1304, 530], [1382, 535], [1476, 517], [1550, 527], [1600, 523]],

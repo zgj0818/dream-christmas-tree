@@ -55,10 +55,6 @@ export class Particle {
             (Math.random() - 0.5) * speedMult
         );
 
-        this.phase = Math.random() * Math.PI * 2;
-        this.response = .65 + Math.random()*1.55;
-        this.velocity = new THREE.Vector3();
-        this.drift = new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5);
         this.calculatePositions();
     }
 
@@ -84,12 +80,14 @@ export class Particle {
 
     /** 在一个球壳里均匀取点，作为散开时的位置。 */
     randomizeScatterPosition(minR, spread) {
-        // Independent positions throughout a volume, not concentric shells.
-        const theta = Math.random()*Math.PI*2;
-        const z = Math.random()*2-1;
-        const radial = Math.sqrt(1-z*z);
-        const r = (this.type === 'PHOTO' ? 23 : 52)*Math.cbrt(Math.random());
-        this.posScatter.set(r*radial*Math.cos(theta),r*z,r*radial*Math.sin(theta));
+        const r = minR + Math.random() * spread;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        this.posScatter.set(
+            r * Math.sin(phi) * Math.cos(theta),
+            r * Math.sin(phi) * Math.sin(theta),
+            r * Math.cos(phi)
+        );
     }
 
     update(dt, mode, focusTargetMesh) {
@@ -101,23 +99,12 @@ export class Particle {
             _invMatrix.copy(mainGroup.matrixWorld).invert();
             target = _tmpTarget.copy(FOCUS_WORLD_POS).applyMatrix4(_invMatrix);
         } else if (mode === 'SCATTER' || mode === 'FOCUS') {
-            target = _tmpTarget.copy(this.posScatter).addScaledVector(this.drift, Math.sin(clock.elapsedTime*.24+this.phase)*1.4);
+            target = this.posScatter;
         } else {
             target = this.posTree;
         }
 
-        if (isFocused) {
-            this.mesh.position.lerp(target, damp(5, dt));
-            this.velocity.set(0,0,0);
-        } else {
-            const rate = mode === 'TREE' ? 3.4 : this.response;
-            const step = Math.min(dt,.05);
-            this.velocity.x += (target.x-this.mesh.position.x)*rate*rate*step;
-            this.velocity.y += (target.y-this.mesh.position.y)*rate*rate*step;
-            this.velocity.z += (target.z-this.mesh.position.z)*rate*rate*step;
-            this.velocity.multiplyScalar(Math.exp(-2*rate*step));
-            this.mesh.position.addScaledVector(this.velocity,step);
-        }
+        this.mesh.position.lerp(target, damp(isFocused ? 5.0 : 2.0, dt));
 
         if (mode === 'SCATTER') {
             this.mesh.rotation.x += this.spinSpeed.x * dt;
@@ -149,11 +136,10 @@ export class Particle {
         if (this.isDust) {
             // 金尘只在散开时出现，聚成树时缩到 0 藏起来
             if (mode === 'TREE') return 0;
-            return this.baseScale * (0.55 + 0.42 * Math.sin(clock.elapsedTime * 1.8 + this.phase));
+            return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
         }
-        if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
-        if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * (this.type === 'PHOTO' ? .8 : .20);
-        if (mode === 'SCATTER' && this.type !== 'PHOTO') return this.baseScale * (.12 + .24*(.5+.5*Math.sin(this.phase)));
+        if (mode === 'SCATTER' && this.type === 'PHOTO') return 2.0;
+        if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * 0.8;
         return this.baseScale;
     }
 }

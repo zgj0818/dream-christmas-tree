@@ -55,6 +55,8 @@ export class Particle {
             (Math.random() - 0.5) * speedMult
         );
 
+        this.phase = Math.random() * Math.PI * 2;
+        this.drift = new THREE.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5);
         this.calculatePositions();
     }
 
@@ -80,14 +82,11 @@ export class Particle {
 
     /** 在一个球壳里均匀取点，作为散开时的位置。 */
     randomizeScatterPosition(minR, spread) {
-        const r = minR + Math.random() * spread;
-        const theta = Math.random() * Math.PI * 2;
-        const phi = Math.acos(2 * Math.random() - 1);
-        this.posScatter.set(
-            r * Math.sin(phi) * Math.cos(theta),
-            r * Math.sin(phi) * Math.sin(theta),
-            r * Math.cos(phi)
-        );
+        // Independent positions throughout a volume, not concentric shells.
+        const extent = this.type === 'PHOTO' ? 19 : 43;
+        this.posScatter.set((Math.random()*2-1)*extent,
+            (Math.random()*2-1)*extent*.78,
+            (Math.random()*2-1)*extent);
     }
 
     update(dt, mode, focusTargetMesh) {
@@ -99,7 +98,7 @@ export class Particle {
             _invMatrix.copy(mainGroup.matrixWorld).invert();
             target = _tmpTarget.copy(FOCUS_WORLD_POS).applyMatrix4(_invMatrix);
         } else if (mode === 'SCATTER' || mode === 'FOCUS') {
-            target = this.posScatter;
+            target = _tmpTarget.copy(this.posScatter).addScaledVector(this.drift, Math.sin(clock.elapsedTime*.24+this.phase)*1.4);
         } else {
             target = this.posTree;
         }
@@ -136,10 +135,11 @@ export class Particle {
         if (this.isDust) {
             // 金尘只在散开时出现，聚成树时缩到 0 藏起来
             if (mode === 'TREE') return 0;
-            return this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
+            return this.baseScale * (0.55 + 0.42 * Math.sin(clock.elapsedTime * 1.8 + this.phase));
         }
         if (mode === 'SCATTER' && this.type === 'PHOTO') return this.baseScale * 2.5;
-        if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * 0.8;
+        if (mode === 'FOCUS') return isFocused ? 4.5 : this.baseScale * (this.type === 'PHOTO' ? .8 : .20);
+        if (mode === 'SCATTER' && this.type !== 'PHOTO') return this.baseScale * .20;
         return this.baseScale;
     }
 }

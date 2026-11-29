@@ -2892,7 +2892,7 @@ async function loadFiles(input,replace){
  if(replace&&gifts.length&&!confirm('替换当前全部照片？原先收到的网页文件不会被修改。')){finishPhotoChoice();return;}
  diagnostics.photoBusy=true;const prepared=[];
  try{for(const file of files){const url=URL.createObjectURL(file);try{prepared.push(await normalizePhoto(url));}finally{URL.revokeObjectURL(url);}}
- if(replace){clearGifts();mode(0);}for(const url of prepared){addGift(url);await new Promise(ok=>setTimeout(ok,0));}alert('照片已更新，共 '+prepared.length+' 张。点击“导出专属网页”可生成包含新照片的文件。');
+ const wasShowingPhoto=Boolean(focused);if(replace){clearGifts();}for(const url of prepared){addGift(url);await new Promise(ok=>setTimeout(ok,0));}if(wasShowingPhoto&&gifts.length){interaction.target=1;focusGift(gifts[0],'tap');}else if(replace){mode(0);}alert('照片已更新，共 '+prepared.length+' 张。');
  }catch(e){alert('照片读取失败，原照片仍保留。请尝试使用 JPG 或 PNG 格式。');}finally{diagnostics.photoBusy=false;finishPhotoChoice();}
 }
 upload.onchange=()=>loadFiles(upload,true);

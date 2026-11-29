@@ -2863,7 +2863,7 @@ function button(label,fn){const b=document.createElement('button');b.textContent
 function mode(s){interaction.target=s;focused=null}
 button('聚合',()=>mode(0));button('散开',()=>mode(1));
 const upload=document.createElement('input');upload.type='file';upload.accept='image/*';upload.multiple=true;
-button('上传照片',()=>upload.click());
+button('上传照片',()=>{if(diagnostics.photoBusy){alert('照片正在处理，请稍等片刻再上传。');return;}upload.click();});
 function addGift(url){
 const e=document.createElement('div');e.style.cssText='position:absolute;left:0;top:0;width:128px;height:128px;pointer-events:auto;transform-origin:64px 64px;cursor:pointer;contain:layout style;visibility:hidden';
 const shell=document.createElement('div');shell.style.cssText='position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 29% 22%,#ffffffd9,#b8e9ff55 12%,#4b9bc533 38%,#16395577 68%,#c3edff99 94%);border:1px solid #c7efffbb;pointer-events:none';
@@ -2881,13 +2881,15 @@ async function normalizePhoto(url){
  const result=c.toDataURL('image/jpeg',.86);c.width=c.height=1;image.src='';return result;
 }
 async function loadFiles(input,replace){
- if(diagnostics.photoBusy)return;
- const files=Array.from(input.files||[]).filter(f=>f.type.startsWith('image/')).slice(0,replace?30:Math.max(0,30-gifts.length));input.value='';if(!files.length)return;
+ if(diagnostics.photoBusy){input.value='';alert('照片正在处理，请稍等片刻再上传。');return;}
+ const selected=Array.from(input.files||[]);input.value='';if(!selected.length)return;
+ const files=selected.filter(f=>f.type.startsWith('image/')||(!f.type&&/\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name))).slice(0,replace?30:Math.max(0,30-gifts.length));
+ if(!files.length){alert('无法识别所选照片，请选择手机相册中的图片。');return;}
  if(replace&&gifts.length&&!confirm('替换当前全部照片？原先收到的网页文件不会被修改。'))return;
  diagnostics.photoBusy=true;const prepared=[];
  try{for(const file of files){const url=URL.createObjectURL(file);try{prepared.push(await normalizePhoto(url));}finally{URL.revokeObjectURL(url);}}
- if(replace){clearGifts();mode(0);}for(const url of prepared){addGift(url);await new Promise(ok=>setTimeout(ok,0));}
- }catch(e){alert('照片读取失败，请使用可解码的图片。');}finally{diagnostics.photoBusy=false;}
+ if(replace){clearGifts();mode(0);}for(const url of prepared){addGift(url);await new Promise(ok=>setTimeout(ok,0));}alert('照片已更新，共 '+prepared.length+' 张。点击“导出专属网页”可生成包含新照片的文件。');
+ }catch(e){alert('照片读取失败，原照片仍保留。请尝试使用 JPG 或 PNG 格式。');}finally{diagnostics.photoBusy=false;}
 }
 upload.onchange=()=>loadFiles(upload,true);
 

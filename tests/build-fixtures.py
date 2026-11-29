@@ -25,6 +25,7 @@ button('运行回归',()=>{
  const hand=(kind)=>{const l=Array.from({length:21},()=>({x:.5,y:.7}));l[0]={x:.5,y:.9};l[9]={x:.5,y:.7};for(const [j,i] of [8,12,16,20].entries()){l[i-2]={x:.42+j*.05,y:.7};l[i]={x:.42+j*.05,y:kind==='fist'?.8:.4};}l[4]={x:.2,y:.6};if(kind==='pinch'){l[8]={x:.42,y:.65};l[4]={x:.43,y:.65};}return l;};
  diagnostics.gesture=true;pinchLatched=true;lastPinchAt=-Infinity;resetHand();let now=1000;
  const feed=(kind,count=8)=>{for(let i=0;i<count;i++){processHand(hand(kind),now);now+=65;}};
+ feed('pinch',6);check('startup pinch without open palm is ignored',diagnostics.focusChanges===0&&!gestureArmed);
  feed('open');check('open scatters',interaction.target===1);
  feed('pinch');check('first deliberate pinch selects first',focused===gifts[0]);const count=diagnostics.focusChanges;
  feed('pinch',20);check('held pinch does not repeat',diagnostics.focusChanges===count);
@@ -47,6 +48,30 @@ button('运行回归',()=>{
  for(let i=0;i<12;i++){processHand(i%2?jitter:softer,now);now+=80;}
  check('threshold jitter cannot repeat held pinch',diagnostics.focusChanges===afterSoft);
  feed('fist');check('compact fist still gathers',interaction.target===0&&focused===null);
+ // Previously missed case: release, lose the hand, then a spurious pinch must not advance.
+ feed('open');const beforeLoss=diagnostics.focusChanges;
+ processHand(null,now);now+=80;feed('pinch');
+ check('loss after release revokes photo switching',diagnostics.focusChanges===beforeLoss&&!gestureArmed);
+ for(let i=0;i<8;i++){processHand(hand('open'),now);now+=80;processHand(null,now);now+=80;feed('pinch',3);}
+ check('intermittent detections cannot arm switching',diagnostics.focusChanges===beforeLoss&&!gestureArmed);
+ for(let i=0;i<120;i++){receiveHandResults({multiHandLandmarks:[]},now);now+=80;}
+ check('camera on empty results never switch',diagnostics.focusChanges===beforeLoss&&!gestureArmed);
+ const malformed=hand('pinch');
+ for(let i=0;i<8;i++){receiveHandResults({multiHandLandmarks:[malformed]},now);now+=80;}
+ check('degenerate hand geometry is rejected',diagnostics.focusChanges===beforeLoss&&!gestureArmed);
+ const realOpen=[[.5,.9],[.4,.8],[.35,.7],[.3,.63],[.25,.58],[.43,.68],[.42,.55],[.42,.44],[.42,.34],[.5,.66],[.5,.5],[.5,.38],[.5,.27],[.57,.68],[.58,.53],[.58,.43],[.58,.34],[.64,.72],[.67,.6],[.69,.52],[.7,.44]].map(([x,y])=>({x,y}));
+ for(let i=0;i<7;i++){receiveHandResults({multiHandLandmarks:[realOpen]},now);now+=80;}
+ check('continuous plausible open palm arms switching',gestureArmed);
+ const realPinch=realOpen.map(p=>({...p}));realPinch[3]={x:.37,y:.54};realPinch[4]={x:.43,y:.45};realPinch[7]={x:.42,y:.49};realPinch[8]={x:.42,y:.45};
+ for(let i=0;i<3;i++){receiveHandResults({multiHandLandmarks:[realPinch]},now);now+=80;}
+ check('valid acquired hand can still pinch',diagnostics.focusChanges===beforeLoss+1);
+ receiveHandResults({multiHandLandmarks:[]},now);now+=80;
+ for(let i=0;i<10;i++){receiveHandResults({multiHandLandmarks:[realPinch]},now);now+=80;}
+ check('pinch after lost tracking requires new open palm',diagnostics.focusChanges===beforeLoss+1&&!gestureArmed);
+ for(let i=0;i<7;i++){receiveHandResults({multiHandLandmarks:[realOpen]},now);now+=80;}
+ const jumped=realOpen.map(p=>({x:p.x+.3,y:p.y}));receiveHandResults({multiHandLandmarks:[jumped]},now);now+=80;
+ check('sudden tracking jump revokes switching',!gestureArmed&&diagnostics.focusChanges===beforeLoss+1);
+ feed('fist');
  diagnostics.gesture=false;feed('pinch');check('disabled recognizer inert',focused===null);
  focusGift(gifts[2],'tap');for(let i=0;i<100;i++)renderGifts(15+i/60,cameraAt(15,false),true);check('photo unfolds fully',gifts[2].open===1&&gifts[2].img.style.visibility==='visible'&&gifts[2].shell.style.opacity==='0');
  mode(0);for(let i=0;i<100;i++)renderGifts(17+i/60,cameraAt(17,false),true);check('gather closes photo back to sphere',gifts.every(g=>g.open===0&&g.img.style.visibility==='hidden'));

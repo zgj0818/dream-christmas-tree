@@ -2925,7 +2925,7 @@ function receiveHandResults(results,now){
  if(!l||l.length!==21){resetHand();showHandStatus('摄像头运行中：模型未检测到手');return;}
  if(l.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))){resetHand();showHandStatus('已检测到手，但关键点不完整');return;}
  // Fingertips may legitimately fall outside the frame; only constrain the palm centre.
- if(l[9].x<-.15||l[9].x>1.15||l[9].y<-.15||l[9].y>1.15){resetHand();showHandStatus('请将手掌移到画面中间');return;}
+ if(l[9].x<-.15||l[9].x>1.15||l[9].y<-.15||l[9].y>1.15){const x=l[9].x.toFixed(2),y=l[9].y.toFixed(2),v=handsSession?.video;resetHand();showHandStatus('模型坐标 '+x+', '+y+'｜画面 '+(v?.videoWidth||0)+'×'+(v?.videoHeight||0));return;}
  const distance=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y),palm=distance(0,9);
  const bones=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20]];
  const spread=distance(5,17)/palm;

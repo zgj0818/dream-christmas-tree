@@ -180,6 +180,24 @@ const SETTINGS = Object.freeze({
     <canvas id="accents" aria-hidden="true"></canvas>
   </main>
   <script id="tree-main">
+
+/* Gesture ratio logic adapted from Timo8848/gesture-Christmas_tree-3d_with_photo,
+Copyright (c) 2025 Pan Wang, MIT License.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
   'use strict';
 const TAU = 2 * Math.PI;
 const TREE_HEIGHT = 2.54;
@@ -2921,15 +2939,13 @@ let gestureArmed=false,trackedPalm=null;
 let candidate='',candidateAt=0,candidateFrames=0,stable='',pinchLatched=true,releaseAt=0,handPrev=null,lastPinchAt=-Infinity;
 function resetHand(){candidate=stable='';candidateAt=releaseAt=candidateFrames=0;handPrev=null;pinchLatched=true;gestureArmed=false;trackedPalm=null;showHandStatus('未识别到手，照片切换已暂停');}
 function receiveHandResults(results,now){
- const l=results?.multiHandLandmarks?.[0];
+ const l=results?.landmarks?.[0];
  if(!l||l.length!==21){resetHand();showHandStatus('摄像头运行中：模型未检测到手');return;}
  if(l.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))){resetHand();showHandStatus('已检测到手，但关键点不完整');return;}
  // Fingertips may legitimately fall outside the frame; only constrain the palm centre.
  if(l[9].x<-.15||l[9].x>1.15||l[9].y<-.15||l[9].y>1.15){const x=l[9].x.toFixed(2),y=l[9].y.toFixed(2),v=handsSession?.video;resetHand();showHandStatus('模型坐标 '+x+', '+y+'｜画面 '+(v?.videoWidth||0)+'×'+(v?.videoHeight||0));return;}
  const distance=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y),palm=distance(0,9);
- const bones=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20]];
- const spread=distance(5,17)/palm;
- if(palm<.045||palm>.65||spread<.16||spread>1.7||bones.filter(([a,b])=>distance(a,b)/palm>1.9).length>2){resetHand();showHandStatus('请将手掌正对摄像头');return;}
+ if(palm<.02){resetHand();showHandStatus('请将手掌放近一点');return;}
  if(trackedPalm&&(now-trackedPalm.at>1800||Math.hypot(l[9].x-trackedPalm.x,l[9].y-trackedPalm.y)/palm>1.2)){resetHand();}
  trackedPalm={x:l[9].x,y:l[9].y,at:now};
  processHand(l,now);
@@ -2938,14 +2954,11 @@ function receiveHandResults(results,now){
 function processHand(l,now){
  if(!diagnostics.gesture)return;
  if(!l||l.length!==21||l.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){resetHand();return;}
- const ratio=handsSession?.video?.videoHeight?handsSession.video.videoWidth/handsSession.video.videoHeight:1;const d=(a,b)=>Math.hypot((l[a].x-l[b].x)*ratio,l[a].y-l[b].y),palm=d(0,9);if(palm<.035){resetHand();return;}
- const extended=[8,12,16,20].map(i=>d(i,0)>d(i-2,0)*1.18);
- const n=extended.filter(Boolean).length,dist=d(4,8)/palm;
- // A pinch need not keep the other three fingers straight. Reach separates a compact pinch from a fist.
- const outer=extended.slice(1).filter(Boolean).length,reach=(d(4,0)+d(8,0))/(2*palm);
- const pinchShape=outer>=1||reach>1.25;
- const pinchLimit=candidate==='pinch'?.46:.40;
- const raw=dist<pinchLimit&&pinchShape?'pinch':n<=1?'fist':n>=3&&dist>.46?'open':'neutral';
+ // Reference project: palm-scaled extension and pinch ratios, with fist taking precedence.
+ const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y),palm=d(0,9);if(palm<.02){resetHand();return;}
+ const extension=[8,12,16,20].reduce((sum,i)=>sum+d(i,0),0)/(4*palm);
+ const dist=d(4,8)/palm;
+ const raw=extension<1.5?'fist':dist<.35?'pinch':extension>1.7?'open':'neutral';
  if(!gestureArmed)showHandStatus('请先张开手掌，保持片刻');
  // Partial release is enough after a deliberate initial open-palm acquisition.
  if(dist>.46&&raw!=='fist'){if(!releaseAt)releaseAt=now;if(now-releaseAt>=60)pinchLatched=false;}else releaseAt=0;
@@ -2957,11 +2970,15 @@ function processHand(l,now){
  if(raw!==stable){stable=raw;if(raw==='fist')mode(0);if(raw==='open'&&interaction.target!==1)mode(1);}
  if(raw==='open'){if(handPrev!==null)interaction.yaw+=Math.max(-.12,Math.min(.12,l[9].x-handPrev))*3;handPrev=l[9].x;}else handPrev=null;
 }
-function stopHands(){diagnostics.gesture=false;gestureStarting=false;resetHand();if(handsSession){clearTimeout(handsSession.timer);handsSession.video.srcObject?.getTracks().forEach(t=>t.stop());handsSession.video.remove();Promise.resolve(handsSession.hands.close()).catch(()=>{});handsSession=null;}gestureButton.textContent='开启手势';showHandStatus('');}
+function stopHands(){diagnostics.gesture=false;gestureStarting=false;resetHand();if(handsSession){clearTimeout(handsSession.timer);handsSession.video.srcObject?.getTracks().forEach(t=>t.stop());handsSession.video.remove();try{handsSession.hands.close();}catch(e){console.warn('手势模型关闭失败',e);}handsSession=null;}gestureButton.textContent='开启手势';showHandStatus('');}
 const gestureButton=button('开启手势',async()=>{if(diagnostics.gesture){stopHands();return;}if(gestureStarting)return;gestureStarting=true;
-const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.dataset.treeRuntime='1';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>开启后先张开手掌保持片刻，看到“手势就绪”再捏合。丢失手部后需重新张掌确认；松开再捏合即可切换下一张。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const script=document.createElement('script');script.dataset.treeRuntime='1';script.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';await new Promise((ok,no)=>{script.onload=ok;script.onerror=no;document.head.append(script)});const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});hands.onResults(r=>{if(diagnostics.gesture&&!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy&&handsSession?.hands===hands)receiveHandResults(r,performance.now());});const v=document.createElement('video');v.playsInline=true;v.muted=true;v.dataset.treeRuntime='1';v.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(v);handsSession={hands,video:v,timer:0};v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}},audio:false});handsSession={hands,video:v,timer:0};await v.play();const inputCanvas=otherMobile?document.createElement('canvas'):null;const inputCtx=inputCanvas?.getContext('2d',{alpha:false});diagnostics.gesture=true;gestureStarting=false;pinchLatched=true;lastPinchAt=-Infinity;resetHand();gestureButton.textContent='关闭手势';showHandStatus('请先张开手掌，保持片刻');
-async function tick(){const session=handsSession;if(!session||!diagnostics.gesture)return;const inferenceStart=performance.now();if(!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy){if(v.readyState>=2&&v.currentTime!==session.lastVideoTime){session.lastVideoTime=v.currentTime;session.lastFrameAt=performance.now();try{let frame=v;if(inputCanvas&&inputCtx&&v.videoWidth&&v.videoHeight){const scale=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));const w=Math.max(1,Math.round(v.videoWidth*scale)),h=Math.max(1,Math.round(v.videoHeight*scale));if(inputCanvas.width!==w||inputCanvas.height!==h){inputCanvas.width=w;inputCanvas.height=h;}inputCtx.drawImage(v,0,0,w,h);frame=inputCanvas;}await hands.send({image:frame});session.failures=0;}catch(e){resetHand();session.failures=(session.failures||0)+1;if(session.failures>=2)showHandStatus('手势识别运行失败：请检查网络后重新开启');}}else if(performance.now()-(session.lastFrameAt||0)>1600){resetHand();showHandStatus('摄像头已开启，但没有收到画面');}}if(handsSession===session)session.timer=setTimeout(tick,Math.max(0,(otherMobile?80:65)-(performance.now()-inferenceStart)));}tick();
-}catch(e){stopHands();alert('无法开启手势，请检查摄像头权限及网络。')}});
+const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.dataset.treeRuntime='1';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>开启后先张开手掌保持片刻，看到“手势就绪”再捏合。丢失手部后需重新张掌确认；松开再捏合即可切换下一张。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const {FilesetResolver,HandLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm');
+const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm');
+const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let hands;try{hands=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath,delegate:'GPU'},runningMode:'VIDEO',numHands:1});}catch(gpuError){console.warn('手势 GPU 初始化失败，尝试 CPU',gpuError);hands=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath,delegate:'CPU'},runningMode:'VIDEO',numHands:1});}
+const v=document.createElement('video');v.playsInline=true;v.muted=true;v.dataset.treeRuntime='1';v.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(v);handsSession={hands,video:v,timer:0};v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}},audio:false});handsSession={hands,video:v,timer:0};await v.play();diagnostics.gesture=true;gestureStarting=false;pinchLatched=true;lastPinchAt=-Infinity;resetHand();gestureButton.textContent='关闭手势';showHandStatus('请先张开手掌，保持片刻');
+async function tick(){const session=handsSession;if(!session||!diagnostics.gesture)return;const inferenceStart=performance.now();if(!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy){if(v.readyState>=2&&v.currentTime!==session.lastVideoTime){session.lastVideoTime=v.currentTime;session.lastFrameAt=performance.now();try{const result=hands.detectForVideo(v,performance.now());if(diagnostics.gesture&&!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy&&handsSession===session)receiveHandResults(result,performance.now());session.failures=0;}catch(e){resetHand();session.failures=(session.failures||0)+1;if(session.failures>=2)showHandStatus('手势识别运行失败：请检查网络后重新开启');}}else if(performance.now()-(session.lastFrameAt||0)>1600){resetHand();showHandStatus('摄像头已开启，但没有收到画面');}}if(handsSession===session)session.timer=setTimeout(tick,Math.max(0,(otherMobile?80:65)-(performance.now()-inferenceStart)));}tick();
+}catch(e){console.error('手势启动失败',e);stopHands();alert('手势启动失败。请检查摄像头权限、网络及模型资源是否可访问。')}});
 window.addEventListener('pagehide',stopHands);
 button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
 

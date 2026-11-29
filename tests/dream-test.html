@@ -2871,8 +2871,6 @@ const cap=document.createElement('div');cap.style.cssText='position:absolute;wid
 const img=document.createElement('img');img.decoding='async';img.src=url;img.style.cssText='position:absolute;inset:0;width:128px;height:128px;object-fit:contain;display:block;pointer-events:none;transform-origin:center';
 e.append(img,shell,cap);layer.append(e);const g={e,img,shell,cap,angle:gifts.length*2.39996,x:(Math.random()-.5)*5,y:Math.random()*3,z:(Math.random()-.5)*4,open:0,px:null,py:null,size:0,ratio:1};img.addEventListener('load',()=>{g.ratio=img.naturalWidth/img.naturalHeight||1;img.style.width=(128*Math.min(1,g.ratio))+'px';img.style.height=(128*Math.min(1,1/g.ratio))+'px';img.style.left=(64-64*Math.min(1,g.ratio))+'px';img.style.top=(64-64*Math.min(1,1/g.ratio))+'px';const preview=document.createElement('canvas');preview.width=preview.height=64;const c=preview.getContext('2d');c.globalAlpha=.2;c.drawImage(img,(64-64*Math.min(1,g.ratio))/2,(64-64*Math.min(1,1/g.ratio))/2,64*Math.min(1,g.ratio),64*Math.min(1,1/g.ratio));shell.style.backgroundImage='url('+preview.toDataURL()+'),'+shell.style.backgroundImage;shell.style.backgroundSize='contain';shell.style.backgroundRepeat='no-repeat';});gifts.push(g);e.dataset.gift='1';let down=null;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();if(!ev.isPrimary||ev.button!==0)return;const box=e.getBoundingClientRect();down={x:ev.clientX,y:ev.clientY,id:ev.pointerId,at:performance.now(),cx:box.left+box.width/2,cy:box.top+box.height/2,radius:Math.max(box.width,box.height)/2+2};});e.addEventListener('pointercancel',()=>down=null);e.addEventListener('pointerup',ev=>{ev.stopPropagation();if(ev.isPrimary&&down&&down.id===ev.pointerId&&Math.hypot(ev.clientX-down.x,ev.clientY-down.y)<8){if(performance.now()-down.at<500&&g.size>2&&Math.hypot(ev.clientX-down.cx,ev.clientY-down.cy)<=down.radius)focusGift(focused===g?null:g,'tap');}down=null;});
 }
-const replaceUpload=document.createElement('input');replaceUpload.type='file';replaceUpload.accept='image/*';replaceUpload.multiple=true;
-button('替换照片',()=>replaceUpload.click());
 function clearGifts(){focused=null;for(const g of gifts){if(g.img.src.startsWith('blob:'))URL.revokeObjectURL(g.img.src);g.e.remove();}gifts.length=0;}
 async function decodeImage(image){if(image.decode)await image.decode();else await new Promise((ok,no)=>{image.onload=ok;image.onerror=no;});}
 async function normalizePhoto(url){
@@ -2891,8 +2889,7 @@ async function loadFiles(input,replace){
  if(replace){clearGifts();mode(0);}for(const url of prepared){addGift(url);await new Promise(ok=>setTimeout(ok,0));}
  }catch(e){alert('照片读取失败，请使用可解码的图片。');}finally{diagnostics.photoBusy=false;}
 }
-upload.onchange=()=>loadFiles(upload,false);
-replaceUpload.onchange=()=>loadFiles(replaceUpload,true);
+upload.onchange=()=>loadFiles(upload,true);
 
 function renderGifts(t,camera,ready){
 const w=stage.clientWidth,h=stage.clientHeight;

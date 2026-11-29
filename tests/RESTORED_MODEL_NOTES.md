@@ -1,0 +1,7 @@
+# Restored baseline with reference model
+
+Baseline commit a4ae646c5014a86945c194f33e4249899684b3f8, restored ornament animation. The renderGifts function and music engine are identical to baseline. Upload button now replaces all existing photos, with confirmation, as requested; separate replace button removed. Export embeds current source rather than fetching production so the model remains after sharing. Gesture model Hand Landmarker tasks-vision 0.10.3 and hand_landmarker float16/1 as used by https://github.com/Timo8848/gesture-Christmas_tree-3d_with_photo. GPU has CPU initialization fallback; model requires network. Reference ratio logic attributed in HTML.
+
+Validation: all 3 script blocks parse. Mocked actual file selection path: old blob removed, new blob added. Synthetic landmarks: open scatters; pinch selects; held pinch does not repeat; open then pinch advances; fist gathers. Same model file was run separately on 2 fps cropped user camera preview frames from prior screen recording using Python MediaPipe 0.10.21 CPU: open, pinch and fist recognized on some frames; some frames not detected or neutral. Python inference does not establish Web tasks-vision 0.10.3 behavior.
+
+NOT TESTED: live browser upload, export/re-export and camera; Android/Xiaomi/iOS devices; browser GPU/CPU; frame rate and false positives. The original baseline photo layers are intentionally restored, so the previously reported Android rendering/glitch may recur. Do not call this production ready. User confirmation required before changes to main.

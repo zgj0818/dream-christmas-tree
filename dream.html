@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <title>Merry Christmas</title>
-  <script>
+  <script id="tree-config">
 // Main controls. Color channels run from 0 to 1; animation cues are in seconds.
 const platformUA=navigator.userAgent||'';
 const appleMobile=/iPhone|iPad|iPod/i.test(platformUA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -34,7 +34,7 @@ const SETTINGS = Object.freeze({
   phases: { firstTouch: .78, secondTouch: 1.62, ribbonStart: 1.62, ribbonEnd: 6.80, crown: 7.25, decor: 7.38, title: 8.05 },
 });
   </script>
-  <style>
+  <style id="tree-layout">
     html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
     body { display: grid; place-items: center; }
     .stage {
@@ -51,7 +51,7 @@ const SETTINGS = Object.freeze({
     #scene { z-index: 1; mix-blend-mode: screen; }
     #accents { z-index: 3; pointer-events: none; }
   </style>
-  <style>
+  <style id="tree-code">
   .winter-code {
     position: absolute;
     z-index: 0;
@@ -179,7 +179,24 @@ const SETTINGS = Object.freeze({
 </div>
     <canvas id="accents" aria-hidden="true"></canvas>
   </main>
-  <script>
+  <script id="tree-main">
+/* Gesture ratio logic adapted from Timo8848/gesture-Christmas_tree-3d_with_photo,
+Copyright (c) 2025 Pan Wang, MIT License.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE. */
   'use strict';
 const TAU = 2 * Math.PI;
 const TREE_HEIGHT = 2.54;
@@ -2851,13 +2868,18 @@ if (qa !== null) {
 
 
 const gifts=[];let focused=null;
+const diagnostics={gesture:false,photoBusy:false,focusChanges:0};let choosingPhotos=false;
+function focusGift(g,source){if(source==='pinch'&&(!diagnostics.gesture||!gestureArmed))return;focused=g;diagnostics.focusChanges++;}
+const pristineStage=stage.cloneNode(true);
 const layer=document.createElement('div');layer.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:20';stage.append(layer);
 const bar=document.createElement('div');bar.style.cssText='position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:100;flex-wrap:wrap;justify-content:center;width:95%';document.body.append(bar);
 function button(label,fn){const b=document.createElement('button');b.textContent=label;b.style.cssText='background:#102239dc;color:#e6f4ff;border:1px solid #91b2cf77;border-radius:20px;padding:9px 13px';b.onclick=fn;bar.append(b);return b}
 function mode(s){interaction.target=s;focused=null}
 button('聚合',()=>mode(0));button('散开',()=>mode(1));
 const upload=document.createElement('input');upload.type='file';upload.accept='image/*';upload.multiple=true;
-button('上传照片',()=>upload.click());
+button('上传照片',()=>{choosingPhotos=true;if(diagnostics.gesture)resetHand();upload.click();});
+upload.addEventListener('cancel',()=>{choosingPhotos=false;});
+window.addEventListener('focus',()=>{if(choosingPhotos)setTimeout(()=>{choosingPhotos=false;},1000);});
 function addGift(url){
 const e=document.createElement('div');e.style.cssText='position:absolute;left:0;top:0;width:128px;height:128px;pointer-events:auto;transform-origin:64px 64px;cursor:pointer;will-change:transform';
 const shell=document.createElement('div');shell.style.cssText='position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 29% 22%,#ffffffd9,#b8e9ff55 12%,#4b9bc533 38%,#16395577 68%,#c3edff99 94%);border:1px solid #c7efffbb;pointer-events:none';
@@ -2865,11 +2887,8 @@ const cap=document.createElement('div');cap.style.cssText='position:absolute;wid
 const img=document.createElement('img');img.src=url;img.style.cssText='position:absolute;inset:0;width:128px;height:128px;object-fit:contain;display:block;pointer-events:none;transform-origin:center';
 e.append(img,shell,cap);layer.append(e);const g={e,img,shell,cap,angle:gifts.length*2.39996,x:(Math.random()-.5)*5,y:Math.random()*3,z:(Math.random()-.5)*4,open:0,px:null,py:null,size:0,ratio:1};img.addEventListener('load',()=>{g.ratio=img.naturalWidth/img.naturalHeight||1;img.style.width=(128*Math.min(1,g.ratio))+'px';img.style.height=(128*Math.min(1,1/g.ratio))+'px';img.style.left=(64-64*Math.min(1,g.ratio))+'px';img.style.top=(64-64*Math.min(1,1/g.ratio))+'px';});gifts.push(g);e.dataset.gift='1';let down=null;e.addEventListener('pointerdown',ev=>{ev.stopPropagation();down={x:ev.clientX,y:ev.clientY,id:ev.pointerId};});e.addEventListener('pointercancel',()=>down=null);e.addEventListener('pointerup',ev=>{ev.stopPropagation();if(down&&down.id===ev.pointerId&&Math.hypot(ev.clientX-down.x,ev.clientY-down.y)<8){focused=focused===g?null:g;}down=null;});
 }
-const replaceUpload=document.createElement('input');replaceUpload.type='file';replaceUpload.accept='image/*';replaceUpload.multiple=true;
-button('替换照片',()=>replaceUpload.click());
 function clearGifts(){focused=null;for(const g of gifts){if(g.img.src.startsWith('blob:'))URL.revokeObjectURL(g.img.src);g.e.remove();}gifts.length=0;}
-upload.onchange=()=>{for(const f of Array.from(upload.files).filter(f=>f.type.startsWith('image/')).slice(0,Math.max(0,30-gifts.length)))addGift(URL.createObjectURL(f));upload.value=''};
-replaceUpload.onchange=()=>{const files=Array.from(replaceUpload.files).filter(f=>f.type.startsWith('image/')).slice(0,30);replaceUpload.value='';if(!files.length)return;if(gifts.length&&!confirm('替换当前全部照片？原先收到的网页文件不会被修改。'))return;clearGifts();mode(0);for(const f of files)addGift(URL.createObjectURL(f));};
+upload.onchange=()=>{const files=Array.from(upload.files||[]).filter(f=>f.type.startsWith('image/')||(!f.type&&/\.(jpe?g|png|webp|gif|heic|heif)$/i.test(f.name))).slice(0,30);upload.value='';choosingPhotos=false;if(!files.length)return;if(gifts.length&&!confirm('替换当前全部照片？原先收到的网页文件不会被修改。'))return;clearGifts();mode(0);for(const f of files)addGift(URL.createObjectURL(f));};
 
 function renderGifts(t,camera,ready){
 const w=stage.clientWidth,h=stage.clientHeight;
@@ -2884,7 +2903,55 @@ const k=1-Math.exp(-12*motionDt);g.px+=(tx-g.px)*k;g.py+=(ty-g.py)*k;g.size+=(mi
 g.e.style.opacity=ready?'1':'0';g.e.style.transform='translate3d('+(g.px-64)+'px,'+(g.py-64)+'px,0) scale('+g.size/128+')';g.e.style.zIndex=f||q>.05?'999':String(Math.round(p.scale*100));g.img.style.opacity=String(mix(.20,1,q));g.shell.style.opacity=String(1-q);g.cap.style.opacity=String(1-q);
 });}
 let lastX=null;stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,[data-gift]'))return;lastX=e.clientX;stage.setPointerCapture(e.pointerId)});stage.addEventListener('pointermove',e=>{if(lastX!==null){interaction.yaw+=(e.clientX-lastX)*.009;lastX=e.clientX}});stage.addEventListener('pointerup',()=>lastX=null);stage.addEventListener('pointercancel',()=>lastX=null);stage.addEventListener('lostpointercapture',()=>lastX=null);stage.style.touchAction='none';
-button('开启手势',async()=>{const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>松开手指后再次捏合，即可切换下一张照片。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js';await new Promise((ok,no)=>{script.onload=ok;script.onerror=no;document.head.append(script)});const hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});hands.setOptions({maxNumHands:1,modelComplexity:0,minDetectionConfidence:.65,minTrackingConfidence:.65});let prev=null,pinched=false;hands.onResults(r=>{const l=r.multiHandLandmarks?.[0];if(!l){prev=null;return}const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y);const palm=d(0,9);const n=[8,12,16,20].filter(i=>d(i,0)>d(i-2,0)*1.25).length;const pinch=d(4,8)<palm*.32;if(pinch&&!pinched&&gifts.length){interaction.target=1;focused=gifts[(gifts.indexOf(focused)+1)%gifts.length]}else if(!pinch){if(n>=3){if(interaction.target!==1)mode(1);if(prev!==null)interaction.yaw+=(l[9].x-prev)*3}else if(n<=1)mode(0)}pinched=pinch;prev=l[9].x});const v=document.createElement('video');v.playsInline=true;v.muted=true;v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});await v.play();async function tick(){if(document.hidden){setTimeout(tick,250);return}try{await hands.send({image:v})}catch(e){}setTimeout(tick,otherMobile?120:65)}tick()}catch(e){alert('无法开启手势，请检查摄像头权限')}});button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
+let handsSession=null,gestureStarting=false;
+const handStatus=document.createElement('span');handStatus.style.cssText='display:none;width:100%;text-align:center;color:#d7eaff;font:12px sans-serif';bar.append(handStatus);
+function showHandStatus(text){handStatus.textContent=text;handStatus.style.display=diagnostics.gesture?'block':'none';}
+let gestureArmed=false,trackedPalm=null;
+let candidate='',candidateAt=0,candidateFrames=0,stable='',pinchLatched=true,releaseAt=0,handPrev=null,lastPinchAt=-Infinity;
+function resetHand(){candidate=stable='';candidateAt=releaseAt=candidateFrames=0;handPrev=null;pinchLatched=true;gestureArmed=false;trackedPalm=null;showHandStatus('未识别到手，照片切换已暂停');}
+function receiveHandResults(results,now){
+ const l=results?.landmarks?.[0];
+ if(!l||l.length!==21){resetHand();showHandStatus('摄像头运行中：模型未检测到手');return;}
+ if(l.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y))){resetHand();showHandStatus('已检测到手，但关键点不完整');return;}
+ // Fingertips may legitimately fall outside the frame; only constrain the palm centre.
+ if(l[9].x<-.15||l[9].x>1.15||l[9].y<-.15||l[9].y>1.15){const x=l[9].x.toFixed(2),y=l[9].y.toFixed(2),v=handsSession?.video;resetHand();showHandStatus('模型坐标 '+x+', '+y+'｜画面 '+(v?.videoWidth||0)+'×'+(v?.videoHeight||0));return;}
+ const distance=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y),palm=distance(0,9);
+ if(palm<.02){resetHand();showHandStatus('请将手掌放近一点');return;}
+ if(trackedPalm&&(now-trackedPalm.at>1800||Math.hypot(l[9].x-trackedPalm.x,l[9].y-trackedPalm.y)/palm>1.2)){resetHand();}
+ trackedPalm={x:l[9].x,y:l[9].y,at:now};
+ processHand(l,now);
+}
+
+function processHand(l,now){
+ if(!diagnostics.gesture)return;
+ if(!l||l.length!==21||l.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y))){resetHand();return;}
+ // Reference project: palm-scaled extension and pinch ratios, with fist taking precedence.
+ const d=(a,b)=>Math.hypot(l[a].x-l[b].x,l[a].y-l[b].y),palm=d(0,9);if(palm<.02){resetHand();return;}
+ const extension=[8,12,16,20].reduce((sum,i)=>sum+d(i,0),0)/(4*palm);
+ const dist=d(4,8)/palm;
+ const raw=extension<1.5?'fist':dist<.35?'pinch':extension>1.7?'open':'neutral';
+ if(!gestureArmed)showHandStatus('请先张开手掌，保持片刻');
+ // Partial release is enough after a deliberate initial open-palm acquisition.
+ if(dist>.46&&raw!=='fist'){if(!releaseAt)releaseAt=now;if(now-releaseAt>=60)pinchLatched=false;}else releaseAt=0;
+ if(raw!==candidate){candidate=raw;candidateAt=now;candidateFrames=1;handPrev=null;return;}
+ candidateFrames++;
+ if(now-candidateAt<(raw==='pinch'?60:180))return;
+ if(raw==='open'&&now-candidateAt>=300&&candidateFrames>=3&&!gestureArmed){gestureArmed=true;showHandStatus('手势就绪：捏合切换照片');}
+ if(raw==='pinch'&&gestureArmed&&!pinchLatched&&now-lastPinchAt>=240){pinchLatched=true;lastPinchAt=now;showHandStatus('已识别捏合，松开后可再次切换');if(gifts.length){interaction.target=1;focusGift(gifts[(gifts.indexOf(focused)+1)%gifts.length],'pinch');}}
+ if(raw!==stable){stable=raw;if(raw==='fist')mode(0);if(raw==='open'&&interaction.target!==1)mode(1);}
+ if(raw==='open'){if(handPrev!==null)interaction.yaw+=Math.max(-.12,Math.min(.12,l[9].x-handPrev))*3;handPrev=l[9].x;}else handPrev=null;
+}
+function stopHands(){diagnostics.gesture=false;gestureStarting=false;resetHand();if(handsSession){clearTimeout(handsSession.timer);handsSession.video.srcObject?.getTracks().forEach(t=>t.stop());handsSession.video.remove();try{handsSession.hands.close();}catch(e){console.warn('手势模型关闭失败',e);}handsSession=null;}gestureButton.textContent='开启手势';showHandStatus('');}
+const gestureButton=button('开启手势',async()=>{if(diagnostics.gesture){stopHands();return;}if(gestureStarting)return;gestureStarting=true;
+const old=document.getElementById('gesture-guide');if(old)old.remove();const guide=document.createElement('div');guide.id='gesture-guide';guide.dataset.treeRuntime='1';guide.setAttribute('role','dialog');guide.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(340px,86vw);box-sizing:border-box;background:#101a30e8;backdrop-filter:blur(14px);border:1px solid #a8c9e455;border-radius:16px;padding:16px;color:#e4efff;z-index:1100;font:14px/1.8 sans-serif;box-shadow:0 8px 30px #0006';guide.innerHTML='<strong>手势操作指南</strong><div>✊ 握拳：聚合圣诞树</div><div>🖐 张开手掌：散开粒子，移动手掌旋转</div><div>🤏 拇指与食指捏合：展开或切换照片</div><div style="margin-top:10px;padding:9px 11px;border-radius:8px;background:#a8c9e51a;font-size:12px;line-height:1.6"><b>温馨提示：</b>只有添加照片（或打开已内置照片的专属网页），才能体验冰球照片展开及手势切换效果。未添加照片时，仅展示圣诞树和粒子动画。</div><small>开启后先张开手掌保持片刻，看到“手势就绪”再捏合。丢失手部后需重新张掌确认；松开再捏合即可切换下一张。</small><button style="display:block;margin:10px 0 0 auto;background:#ffffff20;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:5px 14px">知道了</button>';guide.querySelector('button').onclick=()=>guide.remove();document.body.append(guide);try{const {FilesetResolver,HandLandmarker}=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/+esm');
+const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm');
+const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+let hands;try{hands=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath,delegate:'GPU'},runningMode:'VIDEO',numHands:1});}catch(gpuError){console.warn('手势 GPU 初始化失败，尝试 CPU',gpuError);hands=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath,delegate:'CPU'},runningMode:'VIDEO',numHands:1});}
+const v=document.createElement('video');v.playsInline=true;v.muted=true;v.dataset.treeRuntime='1';v.style.cssText='position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';document.body.append(v);handsSession={hands,video:v,timer:0};v.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480},frameRate:{ideal:15,max:20}},audio:false});handsSession={hands,video:v,timer:0};await v.play();diagnostics.gesture=true;gestureStarting=false;pinchLatched=true;lastPinchAt=-Infinity;resetHand();gestureButton.textContent='关闭手势';showHandStatus('请先张开手掌，保持片刻');
+async function tick(){const session=handsSession;if(!session||!diagnostics.gesture)return;const inferenceStart=performance.now();if(!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy){if(v.readyState>=2&&v.currentTime!==session.lastVideoTime){session.lastVideoTime=v.currentTime;session.lastFrameAt=performance.now();try{const result=hands.detectForVideo(v,performance.now());if(diagnostics.gesture&&!document.hidden&&!choosingPhotos&&!diagnostics.photoBusy&&handsSession===session)receiveHandResults(result,performance.now());session.failures=0;}catch(e){resetHand();session.failures=(session.failures||0)+1;if(session.failures>=2)showHandStatus('手势识别运行失败：请检查网络后重新开启');}}else if(performance.now()-(session.lastFrameAt||0)>1600){resetHand();showHandStatus('摄像头已开启，但没有收到画面');}}if(handsSession===session)session.timer=setTimeout(tick,Math.max(0,(otherMobile?80:65)-(performance.now()-inferenceStart)));}tick();
+}catch(e){console.error('手势启动失败',e);stopHands();alert('手势启动失败。请检查摄像头权限、网络及模型资源是否可访问。')}});
+window.addEventListener('pagehide',stopHands);
+button('重播',()=>{mode(0);elapsed=0;interaction.yaw=0;resume()});
 
 
 const embedded=document.getElementById('embedded-tree-photos');
@@ -2900,21 +2967,21 @@ if(!response.ok&&response.status!==0)throw Error('photo read failed');
 const image=new Image();const local=URL.createObjectURL(blob);try{image.src=local;await image.decode();const scale=Math.min(1,1024/Math.max(image.naturalWidth,image.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.86)}finally{URL.revokeObjectURL(local)}
 }));
 if(photos.some(url=>!/^data:image\/(jpeg|png|webp|gif);base64,/.test(url)))throw Error('请使用 JPG、PNG、WebP 或 GIF 照片');
-const template=await fetch('https://zgj0818.github.io/dream-christmas-tree/dream.html',{cache:'no-store'});
-if(!template.ok)throw Error('网页模板暂时无法读取，请稍后重试');
-const html=await template.text();
-const doc=new DOMParser().parseFromString(html,'text/html');
-doc.getElementById('embedded-tree-photos')?.remove();
-const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.prepend(data);
-// Export retains platform-specific settings and the embedded audio engine.
-const file=new File(['<!doctype html>\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html'});
+// Rebuild from this version so exported and re-shared files keep the same model.
+const doc=document.implementation.createHTMLDocument('Merry Christmas');doc.documentElement.lang='en';
+doc.head.innerHTML='<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#000000"><meta name="color-scheme" content="dark"><title>Merry Christmas</title>';
+for(const id of ['tree-config','tree-layout','tree-code'])doc.head.append(document.getElementById(id).cloneNode(true));
+const cleanStage=pristineStage.cloneNode(true);cleanStage.querySelectorAll('canvas').forEach(c=>{c.removeAttribute('width');c.removeAttribute('height');});doc.body.append(cleanStage);
+for(const id of ['tree-main','tree-music'])doc.body.append(document.getElementById(id).cloneNode(true));
+const data=doc.createElement('script');data.id='embedded-tree-photos';data.type='application/json';data.textContent=JSON.stringify(photos);doc.head.append(data);
+const file=new File(['<!doctype html>\\n'+doc.documentElement.outerHTML],'我的梦幻圣诞树.html',{type:'text/html;charset=utf-8'});
 if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'我的梦幻圣诞树'});return}catch(e){if(e.name==='AbortError')return}}
 const url=URL.createObjectURL(file);const a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }catch(e){alert('导出失败：'+(e.message||'请重试'))}finally{exportButton.disabled=false;exportButton.textContent='导出专属网页'}
 });
 
 paint(elapsed);resume();
-</script><script>
+</script><script id="tree-music">
 (()=>{
 const btn=document.createElement('button');btn.textContent='♫ 点击播放音乐';btn.style.cssText='position:fixed;top:14px;right:14px;z-index:1000;border:1px solid #a8c9e455;background:#101a30aa;color:#e4efff;border-radius:20px;padding:8px 14px;font:12px sans-serif;cursor:pointer';document.body.append(btn);
 let ctx,master,timer,playing=false,muted=false,next=0,index=0;
